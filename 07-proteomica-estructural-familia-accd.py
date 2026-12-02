@@ -132,6 +132,47 @@ import numpy as np
 import matplotlib.pyplot as plt
 
 # ---------------------------------------------------------------------------
+# Estilo visual — NERV HUD Dark Mode (EVA-01 + EVA-02)
+# ---------------------------------------------------------------------------
+BG_BASE = "#0B0D14"
+BG_PANEL = "#141724"
+GRID_DARK = "#272B3F"
+BORDER_DARK = "#3B4058"
+TEXT_LIGHT = "#F2F4F8"
+TEXT_MUTED = "#A6AEC8"
+
+EVA_VERDE = "#90EE90"    # pLDDT > 90 / C. vulgaris
+EVA_PURPURA = "#8E7CC3"  # pLDDT 70-90 / A. thaliana
+EVA_LAVANDA = "#A78BFA"  # Dominio COA_CT_NTER
+EVA_MAGENTA = "#FF1493"  # B. subtilis
+EVA_NARANJA = "#FF6B00"  # E. coli
+EVA_AMBAR = "#FF9F1C"    # pLDDT 50-70
+EVA_ROJO = "#E63946"     # pLDDT < 50
+
+PALETA_FAMILIA = [EVA_VERDE, EVA_PURPURA, EVA_NARANJA, EVA_MAGENTA]
+
+plt.rcParams.update({
+    "figure.facecolor": BG_BASE,
+    "axes.facecolor": BG_PANEL,
+    "axes.edgecolor": BORDER_DARK,
+    "axes.linewidth": 1.0,
+    "axes.labelcolor": TEXT_LIGHT,
+    "axes.titlecolor": TEXT_LIGHT,
+    "text.color": TEXT_LIGHT,
+    "xtick.color": TEXT_MUTED,
+    "ytick.color": TEXT_MUTED,
+    "grid.color": GRID_DARK,
+    "grid.linestyle": ":",
+    "grid.linewidth": 0.9,
+    "grid.alpha": 0.9,
+    "legend.facecolor": BG_PANEL,
+    "legend.edgecolor": BORDER_DARK,
+    "savefig.facecolor": BG_BASE,
+    "savefig.edgecolor": BG_BASE,
+    "font.family": "sans-serif",
+})
+
+# ---------------------------------------------------------------------------
 # 1. La familia: datos verificados en UniProt (entradas revisadas, 2026-11-09)
 # ---------------------------------------------------------------------------
 # Cada miembro trae su acceso de UniProt, su longitud y los rangos del
@@ -141,7 +182,9 @@ import matplotlib.pyplot as plt
 MIEMBROS = [
     {
         "nombre": "Chlorella vulgaris",
+        "nombre_tex": r"$\it{Chlorella\ vulgaris}$",
         "corto": "C. vulgaris",
+        "corto_tex": r"$\it{C.\ vulgaris}$",
         "accession": "P56293",
         "archivo_json": "ACCD_Chlorella.json",
         "longitud_uniprot": 411,
@@ -150,7 +193,9 @@ MIEMBROS = [
     },
     {
         "nombre": "Arabidopsis thaliana",
+        "nombre_tex": r"$\it{Arabidopsis\ thaliana}$",
         "corto": "A. thaliana",
+        "corto_tex": r"$\it{A.\ thaliana}$",
         "accession": "P56765",
         "archivo_json": "ACCD_Arabidopsis.json",
         "longitud_uniprot": 488,
@@ -159,7 +204,9 @@ MIEMBROS = [
     },
     {
         "nombre": "Escherichia coli (K12)",
+        "nombre_tex": r"$\it{Escherichia\ coli}$ (K12)",
         "corto": "E. coli",
+        "corto_tex": r"$\it{E.\ coli}$",
         "accession": "P0A9Q5",
         "archivo_json": "ACCD_Ecoli.json",
         "longitud_uniprot": 304,
@@ -168,7 +215,9 @@ MIEMBROS = [
     },
     {
         "nombre": "Bacillus subtilis (168)",
+        "nombre_tex": r"$\it{Bacillus\ subtilis}$ (168)",
         "corto": "B. subtilis",
+        "corto_tex": r"$\it{B.\ subtilis}$",
         "accession": "C0SP93",
         "archivo_json": "ACCD_Bacillus.json",
         "longitud_uniprot": 290,
@@ -255,32 +304,65 @@ for r in resultados:
           f"({r['cobertura_dominio']:.0f}% de la cadena), "
           f"pLDDT en el dominio: {r['plddt_dominio']:.1f}")
 
-nombres = [r["miembro"]["corto"] for r in resultados]
+nombres = [r["miembro"]["corto_tex"] for r in resultados]
 promedios = [r["plddt_promedio"] for r in resultados]
 desviaciones = [r["plddt_desv"] for r in resultados]
 pct_mayor_70 = [r["pct_mayor_70"] for r in resultados]
+colores_barras = [PALETA_FAMILIA[i % len(PALETA_FAMILIA)] for i in range(len(resultados))]
 
 # ---------------------------------------------------------------------------
 # 4. Gráfica 1: pLDDT promedio por miembro de la familia
 # ---------------------------------------------------------------------------
-fig, ax = plt.subplots(figsize=(9, 5))
+fig, ax = plt.subplots(figsize=(9.5, 5.4), facecolor=BG_BASE)
 x = np.arange(len(resultados))
-ax.bar(x, promedios, yerr=desviaciones, capsize=6, color="#2166ac")
-ax.axhline(90, color="#2166ac", linestyle="--", linewidth=1)
-ax.axhline(70, color="#5ab4ac", linestyle="--", linewidth=1)
-ax.axhline(50, color="#d73027", linestyle="--", linewidth=1)
-for xi, prom, pct in zip(x, promedios, pct_mayor_70):
-    ax.text(xi, prom + 4, f"{prom:.1f}\n({pct:.0f}% > 70)",
-            ha="center", va="bottom", fontsize=9)
+ax.bar(
+    x,
+    promedios,
+    yerr=desviaciones,
+    capsize=6,
+    width=0.58,
+    color=colores_barras,
+    edgecolor=TEXT_LIGHT,
+    linewidth=0.9,
+    alpha=0.88,
+    error_kw={"ecolor": TEXT_LIGHT, "elinewidth": 1.2, "capthick": 1.2},
+    zorder=3,
+)
+ax.axhline(90, color=EVA_VERDE, linestyle="--", linewidth=1.0, alpha=0.85, label="Muy alta (>90)", zorder=2)
+ax.axhline(70, color=EVA_PURPURA, linestyle="--", linewidth=1.0, alpha=0.85, label="Alta (70–90)", zorder=2)
+ax.axhline(50, color=EVA_ROJO, linestyle="--", linewidth=1.0, alpha=0.85, label="Muy baja (<50)", zorder=2)
+
+y_top = max(prom + desv for prom, desv in zip(promedios, desviaciones)) + 15
+y_max = max(116, y_top)
+for xi, prom, desv, pct in zip(x, promedios, desviaciones, pct_mayor_70):
+    ax.text(
+        xi,
+        prom + desv + 2.5,
+        f"{prom:.1f}\n({pct:.0f}% > 70)",
+        ha="center",
+        va="bottom",
+        fontsize=9.2,
+        fontweight="bold",
+        color=TEXT_LIGHT,
+    )
 ax.set_xticks(x)
-ax.set_xticklabels(nombres)
-ax.set_ylabel("pLDDT promedio (adimensional, 0-100)")
-ax.set_title("Confianza promedio de la predicción (pLDDT) por miembro\n"
-             "Familia ACCD, acetil-CoA carboxilasa subunidad beta")
-ax.set_ylim(0, 110)
-ax.grid(True, axis="y", alpha=0.3)
+ax.set_xticklabels(nombres, fontsize=10.5, color=TEXT_LIGHT)
+ax.set_ylabel("pLDDT promedio (adimensional, 0–100)", fontsize=10.5, fontweight="bold")
+ax.set_title(
+    "Confianza promedio de la predicción (pLDDT) por miembro\n"
+    "Familia ACCD — acetil-CoA carboxilasa subunidad β (EC 2.1.3.15)",
+    fontsize=12,
+    fontweight="bold",
+    pad=12,
+)
+ax.set_ylim(0, y_max)
+ax.grid(True, axis="y", which="major", zorder=1)
+ax.minorticks_off()
+ax.spines["top"].set_visible(False)
+ax.spines["right"].set_visible(False)
+ax.legend(loc="lower right", ncol=3, fontsize=8.5, framealpha=0.92)
 plt.tight_layout()
-plt.savefig("07_plddt_promedio_familia.png", dpi=300)
+plt.savefig("07_plddt_promedio_familia.png", dpi=300, facecolor=BG_BASE)
 plt.show()
 
 # ---------------------------------------------------------------------------
@@ -290,33 +372,57 @@ plt.show()
 # aminoácidos), así que la posición se expresa como porcentaje de la
 # cadena: 0% es el primer residuo y 100% es el último. La banda sombreada
 # marca el dominio COA_CT_NTER de cada miembro (rangos de UniProt).
-fig, axes = plt.subplots(len(resultados), 1, figsize=(12, 3 * len(resultados)),
-                         sharex=True)
+fig, axes = plt.subplots(
+    len(resultados),
+    1,
+    figsize=(12, 3.1 * len(resultados)),
+    sharex=True,
+    facecolor=BG_BASE,
+)
 if len(resultados) == 1:
     axes = [axes]
-for ax, r in zip(axes, resultados):
+for idx, (ax, r) in enumerate(zip(axes, resultados)):
     plddt = r["plddt"]
     pos_pct = np.linspace(0, 100, len(plddt))
     dom_ini, dom_fin = r["miembro"]["dominio"]
     n = len(plddt)
-    ax.axvspan(100 * dom_ini / n, 100 * dom_fin / n,
-               color="#2166ac", alpha=0.12)
-    ax.axhspan(90, 100, color="#2166ac", alpha=0.10)
-    ax.axhspan(70, 90, color="#5ab4ac", alpha=0.10)
-    ax.axhspan(50, 70, color="#fdae61", alpha=0.10)
-    ax.axhspan(0, 50, color="#d73027", alpha=0.10)
-    ax.plot(pos_pct, plddt, color="#1a1a1a", linewidth=0.8)
-    ax.set_ylabel("pLDDT")
+    dom_x0 = 100 * dom_ini / n
+    dom_x1 = 100 * dom_fin / n
+
+    ax.axhspan(90, 100, color=EVA_VERDE, alpha=0.14)
+    ax.axhspan(70, 90, color=EVA_PURPURA, alpha=0.14)
+    ax.axhspan(50, 70, color=EVA_AMBAR, alpha=0.13)
+    ax.axhspan(0, 50, color=EVA_ROJO, alpha=0.13)
+    ax.axvspan(dom_x0, dom_x1, color=EVA_LAVANDA, alpha=0.15)
+    ax.axvline(dom_x0, color=EVA_LAVANDA, linestyle=":", linewidth=1.0, alpha=0.75)
+    ax.axvline(dom_x1, color=EVA_LAVANDA, linestyle=":", linewidth=1.0, alpha=0.75)
+
+    ax.plot(pos_pct, plddt, color=TEXT_LIGHT, linewidth=1.15)
+    ax.set_ylabel("pLDDT", fontsize=9.5, fontweight="bold")
     ax.set_ylim(0, 100)
-    ax.set_title(f"{r['miembro']['nombre']} ({r['miembro']['accession']}, "
-                 f"{n} aa) — banda: dominio COA_CT_NTER "
-                 f"{dom_ini}..{dom_fin}")
-    ax.grid(True, alpha=0.3)
-axes[-1].set_xlabel("Posición en la cadena (% de la longitud total)")
-fig.suptitle("pLDDT por residuo, posición normalizada — familia ACCD",
-             fontsize=13)
-plt.tight_layout(rect=[0, 0, 1, 0.97])
-plt.savefig("07_plddt_por_residuo_normalizado.png", dpi=300)
+    ax.set_xlim(0, 100)
+    ax.set_yticks([0, 25, 50, 70, 90, 100])
+    ax.set_title(
+        f"{r['miembro']['nombre_tex']} ({r['miembro']['accession']}, {n} aa) — "
+        f"dominio COA_CT_NTER: {dom_ini}..{dom_fin}",
+        fontsize=10.5,
+        fontweight="bold",
+        pad=6,
+    )
+    ax.grid(True, which="major")
+    ax.minorticks_off()
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+
+axes[-1].set_xlabel("Posición en la cadena (% de la longitud total)", fontsize=10.5, fontweight="bold")
+fig.suptitle(
+    "pLDDT por residuo, posición normalizada — Familia ACCD",
+    fontsize=13.5,
+    fontweight="bold",
+    color=TEXT_LIGHT,
+)
+plt.tight_layout(rect=[0, 0, 1, 0.965])
+plt.savefig("07_plddt_por_residuo_normalizado.png", dpi=300, facecolor=BG_BASE)
 plt.show()
 
 # ---------------------------------------------------------------------------
@@ -324,21 +430,49 @@ plt.show()
 # ---------------------------------------------------------------------------
 con_pae = [r for r in resultados if r["pae_promedio"] is not None]
 if con_pae:
-    fig, ax = plt.subplots(figsize=(9, 5))
+    fig, ax = plt.subplots(figsize=(9.5, 5.2), facecolor=BG_BASE)
     x = np.arange(len(con_pae))
-    ax.bar(x, [r["pae_promedio"] for r in con_pae], color="#5ab4ac")
+    vals_pae = [r["pae_promedio"] for r in con_pae]
+    cols_pae = [PALETA_FAMILIA[i % len(PALETA_FAMILIA)] for i in range(len(con_pae))]
+    ax.bar(
+        x,
+        vals_pae,
+        width=0.58,
+        color=cols_pae,
+        edgecolor=TEXT_LIGHT,
+        linewidth=0.9,
+        alpha=0.88,
+        zorder=3,
+    )
+    y_max_pae = max(vals_pae) * 1.18 + 1.0
     for xi, r in zip(x, con_pae):
-        ax.text(xi, r["pae_promedio"] + 0.5, f"{r['pae_promedio']:.1f} Å",
-                ha="center", va="bottom", fontsize=10)
+        ax.text(
+            xi,
+            r["pae_promedio"] + y_max_pae * 0.025,
+            rf"{r['pae_promedio']:.1f} $\mathrm{{\AA}}$",
+            ha="center",
+            va="bottom",
+            fontsize=10,
+            fontweight="bold",
+            color=TEXT_LIGHT,
+        )
     ax.set_xticks(x)
-    ax.set_xticklabels([r["miembro"]["corto"] for r in con_pae])
-    ax.set_ylabel("PAE promedio (Å)")
-    ax.set_title("Error de posición relativa promedio (PAE) por miembro\n"
-                 "Familia ACCD — valores bajos indican posición relativa "
-                 "más confiable")
-    ax.grid(True, axis="y", alpha=0.3)
+    ax.set_xticklabels([r["miembro"]["corto_tex"] for r in con_pae], fontsize=10.5, color=TEXT_LIGHT)
+    ax.set_ylabel(r"PAE promedio ($\mathrm{\AA}$)", fontsize=10.5, fontweight="bold")
+    ax.set_title(
+        "Error de posición relativa promedio (PAE) por miembro\n"
+        "Familia ACCD — valores bajos indican posición relativa más confiable",
+        fontsize=12,
+        fontweight="bold",
+        pad=12,
+    )
+    ax.set_ylim(0, y_max_pae)
+    ax.grid(True, axis="y", which="major", zorder=1)
+    ax.minorticks_off()
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
     plt.tight_layout()
-    plt.savefig("07_pae_promedio_familia.png", dpi=300)
+    plt.savefig("07_pae_promedio_familia.png", dpi=300, facecolor=BG_BASE)
     plt.show()
 else:
     print("\nNingún JSON trae la matriz PAE: no se generó la gráfica 3.")

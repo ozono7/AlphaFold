@@ -23,10 +23,36 @@
 # ==========================================================================
 
 # --------------------------------------------------------------------------
-# 1. Cargar paquetes
+# 1. Cargar paquetes y estilo de publicación (EVA-01 + EVA-02 Light)
 # --------------------------------------------------------------------------
 library(tidyverse)
 library(jsonlite)
+
+eva_verde   <- "#90EE90"  # pLDDT > 90 (muy alta)
+eva_purpura <- "#8E7CC3"  # pLDDT 70-90 (alta)
+eva_violeta <- "#5E4396"  # Acento oscuro / líneas
+eva_ambar   <- "#FF9F1C"  # pLDDT 50-70 (baja)
+eva_rojo    <- "#E63946"  # pLDDT < 50 (muy baja)
+eva_tinta   <- "#1A1A1A"
+eva_subtxt  <- "#4A4A4A"
+eva_pae_seq <- c("#F7F5FC", "#D8CEEE", "#8E7CC3", "#D81B7A", "#880E4F")
+
+tema_publicacion <- theme_minimal(base_size = 12) +
+  theme(
+    plot.background = element_rect(fill = "white", color = NA),
+    panel.background = element_rect(fill = "white", color = NA),
+    panel.border = element_rect(color = eva_tinta, fill = NA, linewidth = 0.8),
+    panel.grid.major = element_line(color = "#D8DCE6", linetype = "dotted", linewidth = 0.5),
+    panel.grid.minor = element_blank(),
+    plot.title = element_text(color = eva_tinta, face = "bold", size = 13.5, hjust = 0.5),
+    plot.subtitle = element_text(color = eva_subtxt, size = 10, hjust = 0.5, margin = margin(b = 8)),
+    plot.title.position = "plot",
+    axis.title = element_text(color = eva_tinta, face = "bold", size = 11),
+    axis.text = element_text(color = eva_tinta, size = 10),
+    axis.ticks = element_line(color = eva_tinta, linewidth = 0.5),
+    legend.title = element_text(color = eva_tinta, face = "bold", size = 10),
+    legend.text = element_text(color = eva_tinta, size = 9.5)
+  )
 
 # --------------------------------------------------------------------------
 # 2. Leer el archivo JSON de ColabFold
@@ -72,28 +98,42 @@ tabla_plddt <- tibble(
 )
 
 grafica_plddt <- ggplot(tabla_plddt, aes(x = residuo, y = plddt)) +
-  # Fondo por rangos de confianza
+  # Fondo por rangos de confianza (EVA-01 + EVA-02)
   annotate("rect", xmin = 1, xmax = n_residuos, ymin = 90, ymax = 100,
-           fill = "#2166ac", alpha = 0.15) +
+           fill = eva_verde, alpha = 0.24) +
   annotate("rect", xmin = 1, xmax = n_residuos, ymin = 70, ymax = 90,
-           fill = "#5ab4ac", alpha = 0.15) +
+           fill = eva_purpura, alpha = 0.18) +
   annotate("rect", xmin = 1, xmax = n_residuos, ymin = 50, ymax = 70,
-           fill = "#fdae61", alpha = 0.15) +
+           fill = eva_ambar, alpha = 0.18) +
   annotate("rect", xmin = 1, xmax = n_residuos, ymin = 0, ymax = 50,
-           fill = "#d73027", alpha = 0.15) +
-  geom_line(color = "#1a1a1a", linewidth = 0.7) +
+           fill = eva_rojo, alpha = 0.15) +
+  geom_hline(yintercept = 90, color = "#2E8B57", linetype = "dashed", linewidth = 0.45) +
+  geom_hline(yintercept = 70, color = eva_violeta, linetype = "dashed", linewidth = 0.45) +
+  geom_hline(yintercept = 50, color = eva_rojo, linetype = "dashed", linewidth = 0.45) +
+  geom_line(color = eva_tinta, linewidth = 0.75) +
   labs(
     x = "Residuo (posición en la secuencia)",
-    y = "pLDDT",
-    title = "Confianza de la predicción (pLDDT) por residuo — ACCD, Chlorella vulgaris"
+    y = "pLDDT (0-100)",
+    title = expression(
+      bold("Confianza de la predicción (pLDDT) por residuo - ACCD (") *
+        bolditalic("Chlorella vulgaris") * bold(")")
+    ),
+    subtitle = "Bandas de confianza: >90 muy alta (verde) | 70-90 alta (púrpura) | 50-70 baja (ámbar) | <50 muy baja (rojo)"
   ) +
-  ylim(0, 100) +
-  xlim(1, n_residuos) +
-  theme_bw()
+  scale_y_continuous(
+    limits = c(0, 100),
+    breaks = c(0, 25, 50, 70, 90, 100),
+    expand = expansion(mult = c(0, 0))
+  ) +
+  scale_x_continuous(
+    limits = c(1, n_residuos),
+    expand = expansion(mult = c(0, 0))
+  ) +
+  tema_publicacion
 
 print(grafica_plddt)
 ggsave("02b_plddt_por_residuo.png", grafica_plddt,
-       width = 30, height = 10, units = "cm", dpi = 300)
+       width = 30, height = 10.5, units = "cm", dpi = 300, bg = "white")
 
 # --------------------------------------------------------------------------
 # 5. Mapa de calor de PAE (si el archivo incluye la matriz PAE)
@@ -102,8 +142,9 @@ ggsave("02b_plddt_por_residuo.png", grafica_plddt,
 # residuos. Valores bajos = posición relativa confiable. Valores altos =
 # posición relativa incierta.
 if (!is.null(datos$pae)) {
-  pae <- datos$pae
-  tabla_pae <- as_tibble(pae, .name_repair = "minimal") %>%
+  pae <- as.matrix(datos$pae)
+  colnames(pae) <- paste0("V", seq_len(ncol(pae)))
+  tabla_pae <- as_tibble(pae) %>%
     mutate(fila = row_number()) %>%
     pivot_longer(
       cols = -fila,
@@ -114,18 +155,30 @@ if (!is.null(datos$pae)) {
 
   grafica_pae <- ggplot(tabla_pae, aes(x = columna, y = fila, fill = pae)) +
     geom_raster() +
-    scale_fill_viridis_c(limits = c(0, 30), name = "PAE (Å)") +
-    labs(
-      x = "Residuo",
-      y = "Residuo",
-      title = "PAE (predicted aligned error, Å) — ACCD, Chlorella vulgaris"
+    scale_fill_gradientn(
+      colours = eva_pae_seq,
+      limits = c(0, 30),
+      oob = scales::squish,
+      name = "PAE (\u00c5)"
     ) +
-    theme_bw() +
+    scale_x_continuous(expand = c(0, 0)) +
+    scale_y_reverse(expand = c(0, 0)) +
+    labs(
+      x = "Residuo alineado",
+      y = "Residuo evaluado",
+      title = expression(
+        bold("PAE (predicted aligned error, \u00c5) - ACCD (") *
+          bolditalic("Chlorella vulgaris") * bold(")")
+      ),
+      subtitle = "Valores bajos indican posición relativa confiable entre residuos"
+    ) +
+    tema_publicacion +
+    theme(panel.grid.major = element_blank()) +
     coord_fixed()
 
   print(grafica_pae)
   ggsave("02b_mapa_pae.png", grafica_pae,
-       width = 15, height = 13, units = "cm", dpi = 300)
+         width = 16, height = 14, units = "cm", dpi = 300, bg = "white")
 } else {
   cat("\nEl archivo JSON no incluye la matriz PAE.\n")
 }
